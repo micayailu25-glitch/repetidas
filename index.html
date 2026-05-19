@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mis Repetidas 2026 🔄</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; display: flex; justify-content: center; padding: 10px; margin: 0; }
+    .album-container { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+    h1 { font-size: 20px; color: #333; margin-bottom: 15px; line-height: 1.4; }
+    .total-counter { color: #28a745; font-size: 18px; font-weight: bold; }
+    
+    .country-selector { margin-bottom: 10px; }
+    select { padding: 8px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; width: 100%; cursor: pointer; }
+    
+    /* Estilo del botón de Modo */
+    .mode-btn {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      color: white;
+      background-color: #28a745; /* Verde por defecto */
+      border: none;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: 0.3s;
+    }
+
+    .stats { margin-bottom: 15px; font-weight: bold; color: #555; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } /* Un poquito más de espacio para los globitos */
+    
+    .sticker { 
+      position: relative; /* Necesario para que el globito de cantidad se posicione bien */
+      background-color: #e0e0e0; 
+      color: #757575; 
+      padding: 12px 0; 
+      border-radius: 8px; 
+      font-size: 15px; 
+      font-weight: bold; 
+      cursor: pointer; 
+      border: 2px dashed #bdbdbd; 
+      user-select: none; 
+    }
+    
+    /* Figurita repetida disponible (Verde) */
+    .sticker.collected { 
+      background-color: #28a745; 
+      color: white; 
+      border: 2px solid #1e7e34; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
+    }
+
+    /* Globito con el número de repetidas */
+    .badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background-color: #dc3545; /* Rojo para que resalte */
+      color: white;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+<div class="album-container">
+  <h1>Mis Repetidas 2026 🔄<br>Total para cambiar: <span id="total-progress" class="total-counter">0</span></h1>
+  
+  <div class="country-selector">
+    <select id="section-select"></select>
+  </div>
+
+  <!-- Botón mágico para elegir qué hacer al tocar -->
+  <button id="toggle-mode" class="mode-btn">➕ MODO: AGREGAR</button>
+
+  <div class="stats"><span id="progress-text">Repetidas acá: 0</span></div>
+  <div id="stickers-grid" class="grid"></div>
+</div>
+
+<script>
+  const albumStructure = [
+    { id: 'FWC', name: 'FWC', start: 0, end: 19 },
+    { id: 'CocaCola', name: 'Coca Cola', count: 14 },
+    ...['Mex', 'RSA', 'KOR', 'CZE', 'CAN', 'BIH', 'QAT', 'SUI', 'BRA', 'MAR', 'HAI', 'SCO', 'USA', 'PAR', 'AUS', 'TUR', 'GER', 'CUW', 'CIV', 'ECU', 'NED', 'JPN', 'SWE', 'TUN', 'BEL', 'EGY', 'IRN', 'NZL', 'ESP', 'CPV', 'KSA', 'URU', 'FRA', 'SEN', 'IRQ', 'NOR', 'ARG', 'ALG', 'AUT', 'JOR', 'POR', 'COD', 'UZB', 'COL', 'ENG', 'CRO', 'GHA', 'PAN'].map(pais => ({ id: pais, name: pais, count: 20 }))
+  ];
+  
+  const selectElement = document.getElementById('section-select');
+  const gridElement = document.getElementById('stickers-grid');
+  const progressText = document.getElementById('progress-text');
+  const totalProgressText = document.getElementById('total-progress');
+  const toggleBtn = document.getElementById('toggle-mode');
+  
+  // Estado del botón (arranca en verdadero = agregar)
+  let isAddingMode = true;
+
+  // Lógica del botón de Modo
+  toggleBtn.addEventListener('click', () => {
+    isAddingMode = !isAddingMode;
+    if (isAddingMode) {
+      toggleBtn.innerText = "➕ MODO: AGREGAR";
+      toggleBtn.style.backgroundColor = "#28a745"; // Verde
+    } else {
+      toggleBtn.innerText = "➖ MODO: QUITAR (ENTREGAR)";
+      toggleBtn.style.backgroundColor = "#dc3545"; // Rojo
+    }
+  });
+
+  // ESCUDO ANTI-CHOQUE PARA IPHONE y Memoria Nueva
+  let savedData = {};
+  try {
+    // La estructura de la memoria ahora guarda cantidades, no solo la lista
+    savedData = JSON.parse(localStorage.getItem('repetidasMicaChris2026')) || {};
+  } catch (error) {
+    console.log("Modo seguro de iPhone activado.");
+  }
+
+  albumStructure.forEach(section => {
+    const option = document.createElement('option');
+    option.value = section.id;
+    option.innerText = section.name;
+    selectElement.appendChild(option);
+  });
+
+  // Calcula cuántas figuritas en TOTAL tenés para cambiar
+  function updateTotalProgress() {
+    let totalRepetidas = 0;
+    for (const section in savedData) {
+      for (const figu in savedData[section]) {
+        totalRepetidas += savedData[section][figu];
+      }
+    }
+    totalProgressText.innerText = totalRepetidas;
+  }
+
+  function renderSection(sectionId) {
+    gridElement.innerHTML = ''; 
+    const sectionData = albumStructure.find(s => s.id === sectionId);
+    
+    // Si la sección no existe en la memoria, le creamos un diccionario vacío
+    if (!savedData[sectionId]) savedData[sectionId] = {};
+    
+    let repetidasEnSeccion = 0;
+    const startNum = sectionData.start !== undefined ? sectionData.start : 1;
+    const endNum = sectionData.end !== undefined ? sectionData.end : sectionData.count;
+
+    for (let i = startNum; i <= endNum; i++) {
+      // Leemos cuántas tenemos de esta figurita (si no hay, es 0)
+      let cantidad = savedData[sectionId][i] || 0;
+      repetidasEnSeccion += cantidad;
+
+      const sticker = document.createElement('div');
+      sticker.classList.add('sticker');
+      sticker.innerText = i;
+      
+      // Si tenemos al menos 1, la pintamos de verde y le ponemos el globito
+      if (cantidad > 0) { 
+        sticker.classList.add('collected'); 
+        const badge = document.createElement('div');
+        badge.classList.add('badge');
+        badge.innerText = cantidad;
+        sticker.appendChild(badge);
+      }
+      
+      sticker.addEventListener('click', () => {
+        let cantActual = savedData[sectionId][i] || 0;
+        
+        if (isAddingMode) {
+          cantActual++; // Sumamos 1
+        } else {
+          if (cantActual > 0) cantActual--; // Restamos 1 solo si tenemos para restar
+        }
+        
+        // Si llega a 0, la borramos de la memoria para que no ocupe espacio
+        if (cantActual === 0) {
+          delete savedData[sectionId][i];
+        } else {
+          savedData[sectionId][i] = cantActual;
+        }
+        
+        try {
+          localStorage.setItem('repetidasMicaChris2026', JSON.stringify(savedData));
+        } catch (error) {}
+        
+        // Recargamos la sección entera para que actualice los globitos
+        renderSection(sectionId);
+        updateTotalProgress();
+      });
+      gridElement.appendChild(sticker);
+    }
+    progressText.innerText = `Repetidas acá: ${repetidasEnSeccion}`;
+  }
+
+  selectElement.addEventListener('change', (e) => renderSection(e.target.value));
+  renderSection('FWC');
+  updateTotalProgress();
+</script>
+</body>
+</html>
